@@ -58,10 +58,10 @@ export const App: React.FC = () => {
     };
   }, []);
 
-  // Background auto-refresh if any media is still processing
+  // Background auto-refresh if any media is still moderating or transcoding
   useEffect(() => {
     const hasProcessing = mediaList.some(
-      (m) => m.status !== 'READY' && m.status !== 'FAILED'
+      (m) => m.status !== 'READY' && m.status !== 'FAILED' && m.status !== 'REJECTED'
     );
 
     if (!hasProcessing) return;

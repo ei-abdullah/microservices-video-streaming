@@ -47,6 +47,10 @@ public class Media {
 
     private String failureReason;
 
+    private Double moderationScore;
+
+    private String moderationLabel;
+
     private Instant createdAt;
     private Instant updatedAt;
 }

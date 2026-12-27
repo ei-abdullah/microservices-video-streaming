@@ -21,6 +21,16 @@ public class MediaConsumer {
     public void handle(MediaEvent event) {
 
         switch (event.eventName()) {
+            case MediaConstant.EVENT_MODERATION_PASSED, MediaConstant.EVENT_MODERATION_REJECTED:
+                mediaService.handleModerationResult(
+                        event.mediaEventMap().mediaId(),
+                        event.eventName(),
+                        event.mediaEventMap().moderationScore(),
+                        event.mediaEventMap().moderationLabel(),
+                        event.mediaEventMap().failureReason()
+                );
+                break;
+
             case MediaConstant.EVENT_READY_MEDIA, MediaConstant.EVENT_FAILED_MEDIA:
                 String mediaId = event.mediaEventMap().mediaId();
                 String masterPlaylistKey = event.mediaEventMap().masterPlaylistKey();

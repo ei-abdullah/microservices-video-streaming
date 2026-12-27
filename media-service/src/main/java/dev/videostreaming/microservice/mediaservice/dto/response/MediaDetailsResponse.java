@@ -10,6 +10,9 @@ public record MediaDetailsResponse(
         Double duration,
         Integer width,
         Integer height,
+        Double moderationScore,
+        String moderationLabel,
+        String failureReason,
         Instant createdAt,
         Instant updatedAt
 ) {

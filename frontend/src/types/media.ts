@@ -1,4 +1,4 @@
-export type MediaStatus = 'UPLOADING' | 'UPLOADED' | 'QUEUED' | 'READY' | 'FAILED';
+export type MediaStatus = 'UPLOADING' | 'UPLOADED' | 'MODERATING' | 'QUEUED' | 'PROCESSING' | 'READY' | 'REJECTED' | 'FAILED';
 
 export interface Media {
     id: string;
@@ -8,6 +8,9 @@ export interface Media {
     duration: number | null;
     width: number | null;
     height: number | null;
+    moderationScore?: number | null;
+    moderationLabel?: string | null;
+    failureReason?: string | null;
     createdAt: string;
     updatedAt: string;
 }

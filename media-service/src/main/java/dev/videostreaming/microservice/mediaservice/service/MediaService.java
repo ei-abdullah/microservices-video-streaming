@@ -2,8 +2,10 @@ package dev.videostreaming.microservice.mediaservice.service;
 
 import common.Utils;
 import common.constant.MediaConstant;
+import common.constant.ModerationConstant;
 import common.constant.TranscodingConstant;
 import common.dto.MediaMetadata;
+import common.dto.ModerationEvent;
 import common.dto.TranscodingEvent;
 import common.exception.NotFoundException;
 import common.s3.S3Bucket;
@@ -116,15 +118,15 @@ public class MediaService {
         eventData.put("bucketName", media.getSourceBucketName());
 
         try {
-            media.setStatus(MediaStatus.QUEUED);
+            media.setStatus(MediaStatus.MODERATING);
             media.setUpdatedAt(Instant.now());
             mediaRepository.save(media);
 
             rabbitTemplate.convertAndSend(
-                    TranscodingConstant.EXCHANGE,
-                    TranscodingConstant.ROUTING_KEY_UPLOAD_MEDIA,
-                    new TranscodingEvent(
-                            TranscodingConstant.EVENT_ENQUEUE_MEDIA,
+                    ModerationConstant.EXCHANGE,
+                    ModerationConstant.ROUTING_KEY_CHECK_MEDIA,
+                    new ModerationEvent(
+                            ModerationConstant.EVENT_MODERATE_MEDIA,
                             eventData
                     )
             );
@@ -148,10 +150,57 @@ public class MediaService {
                 media.getId(),
                 media.getTitle(),
                 "",
-                MediaStatus.QUEUED.name(),
+                MediaStatus.MODERATING.name(),
                 media.getCreatedAt(),
                 media.getUpdatedAt()
         );
+    }
+
+    @Transactional
+    public void handleModerationResult(
+            String mediaId,
+            String eventName,
+            Double moderationScore,
+            String moderationLabel,
+            String failureReason
+    ) {
+        Media media = mediaRepository.findById(mediaId)
+                .orElseThrow(() -> new NotFoundException("Media file with id" + mediaId + " not found!"));
+
+        media.setModerationScore(moderationScore);
+        media.setModerationLabel(moderationLabel);
+        media.setUpdatedAt(Instant.now());
+
+        if (MediaConstant.EVENT_MODERATION_REJECTED.equals(eventName)) {
+            media.setStatus(MediaStatus.REJECTED);
+            media.setFailureReason(failureReason);
+            mediaRepository.save(media);
+            return;
+        }
+
+        HashMap<String, Object> eventData = new HashMap<>();
+        eventData.put("mediaId", media.getId());
+        eventData.put("mediaKey", media.getSourceObjectKey());
+        eventData.put("bucketName", media.getSourceBucketName());
+
+        try {
+            media.setStatus(MediaStatus.QUEUED);
+            mediaRepository.save(media);
+
+            rabbitTemplate.convertAndSend(
+                    TranscodingConstant.EXCHANGE,
+                    TranscodingConstant.ROUTING_KEY_UPLOAD_MEDIA,
+                    new TranscodingEvent(
+                            TranscodingConstant.EVENT_ENQUEUE_MEDIA,
+                            eventData
+                    )
+            );
+        } catch (Exception e) {
+            media.setStatus(MediaStatus.FAILED);
+            media.setFailureReason(MediaConstant.QUEUE_FAILED);
+            media.setUpdatedAt(Instant.now());
+            mediaRepository.save(media);
+        }
     }
 
     public void updateMediaStatus(
@@ -187,6 +236,18 @@ public class MediaService {
         Media media = mediaRepository.findById(mediaId)
                 .orElseThrow(() -> new NotFoundException("Media not found with Id: " + mediaId ));
 
+        return toMediaDetailsResponse(media);
+    }
+
+    public List<MediaDetailsResponse> getAllMedia() {
+        return mediaRepository
+                .findAll()
+                .stream()
+                .map(this::toMediaDetailsResponse)
+                .toList();
+    }
+
+    private MediaDetailsResponse toMediaDetailsResponse(Media media) {
         return new MediaDetailsResponse(
                 media.getId(),
                 media.getTitle(),
@@ -195,27 +256,12 @@ public class MediaService {
                 media.getDuration(),
                 media.getWidth(),
                 media.getHeight(),
+                media.getModerationScore(),
+                media.getModerationLabel(),
+                media.getFailureReason(),
                 media.getCreatedAt(),
                 media.getUpdatedAt()
         );
-    }
-
-    public List<MediaDetailsResponse> getAllMedia() {
-        return mediaRepository
-                .findAll()
-                .stream()
-                .map(media -> new MediaDetailsResponse(
-                        media.getId(),
-                        media.getTitle(),
-                        media.getStatus().name(),
-                        buildPlaybackUrl(media),
-                        media.getDuration(),
-                        media.getWidth(),
-                        media.getHeight(),
-                        media.getCreatedAt(),
-                        media.getUpdatedAt()
-                ))
-                .toList();
     }
 
     private String buildPlaybackUrl(Media media) {
