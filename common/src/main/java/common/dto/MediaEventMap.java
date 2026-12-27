@@ -8,7 +8,19 @@ public record MediaEventMap(
         String bucketName,
         String status,
         String failureReason,
-        MediaMetadata metadata
+        MediaMetadata metadata,
+        Double moderationScore,
+        String moderationLabel
 )
 implements Serializable {
+    public MediaEventMap(
+            String mediaId,
+            String masterPlaylistKey,
+            String bucketName,
+            String status,
+            String failureReason,
+            MediaMetadata metadata
+    ) {
+        this(mediaId, masterPlaylistKey, bucketName, status, failureReason, metadata, null, null);
+    }
 }

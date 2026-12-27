@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+*.egg-info/
+dist/
+build/
+
+# Env
+.env
+
+# Datasets & large artifacts (keep weights/README or small test artifacts if desired)
+data/
+runs/
+*.mp4
+*.avi
+*.mkv
+*.pt
+*.pth
+!weights/.gitkeep
